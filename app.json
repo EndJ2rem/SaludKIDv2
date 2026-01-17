@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "SaludKid",
+    "slug": "saludkid",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/logo.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/logo.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#E3F2FD"
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/logo.png",
+        "backgroundColor": "#E3F2FD"
+      },
+      "package": "com.sav4ge21.saludkid"
+    },
+    "web": {
+      "favicon": "./assets/logo.png"
+    },
+    "plugins": [
+      "expo-asset"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "6d1458d6-9302-4ff6-a3f8-e3a45e3ea868"
+      }
+    }
+  }
+}
