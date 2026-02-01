@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     View,
     Text,
@@ -21,12 +21,27 @@ const { width } = Dimensions.get('window');
 const isSmallScreen = width < 375;
 
 const VaccinationScreen = () => {
-    const { vaccinesData, vaccinations, updateVaccination, childData } = useAppContext();
+    const { 
+        vaccinesData, 
+        vaccinations, 
+        updateVaccination, 
+        childData, 
+        clearAllData,
+        autoMarkVaccinesByAge 
+    } = useAppContext();
 
     const [filter, setFilter] = useState('all'); // 'all', 'overdue', 'dueNow', 'upcoming', 'applied'
     const [selectedVaccine, setSelectedVaccine] = useState(null);
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [tempDate, setTempDate] = useState(new Date());
+    const [showResetConfirmation, setShowResetConfirmation] = useState(false);
+
+    // Auto-mark vaccines when child data is available
+    useEffect(() => {
+        if (childData?.birthDate && vaccinations) {
+            autoMarkVaccinesByAge(childData.birthDate);
+        }
+    }, [childData?.birthDate]);
 
     // Get age-based vaccine filtering
     const ageInMonths = childData?.birthDate ? getAgeInMonths(childData.birthDate) : 0;
@@ -139,6 +154,37 @@ const VaccinationScreen = () => {
         setShowDatePicker(true);
     };
 
+    const handleResetAllData = async () => {
+        Alert.alert(
+            'Finalizar Registro',
+            '¿Estás seguro de que deseas finalizar el registro? Esta acción eliminará todos los datos del niño, vacunas, visitas y registros de crecimiento. La app quedará lista para un nuevo uso.',
+            [
+                { text: 'Cancelar', style: 'cancel' },
+                {
+                    text: 'Finalizar',
+                    style: 'destructive',
+                    onPress: async () => {
+                        const success = await clearAllData();
+                        if (success) {
+                            setFilter('all');
+                            Alert.alert(
+                                'Registro Finalizado',
+                                'Todos los datos han sido eliminados correctamente. La app está lista para un nuevo registro.',
+                                [{ text: 'OK' }]
+                            );
+                        } else {
+                            Alert.alert(
+                                'Error',
+                                'No se pudieron eliminar los datos. Por favor, intenta nuevamente.',
+                                [{ text: 'OK' }]
+                            );
+                        }
+                    },
+                },
+            ]
+        );
+    };
+
     const formatAgeInMonths = (months) => {
         if (months < 12) {
             return `${months} mes${months !== 1 ? 'es' : ''}`;
@@ -200,6 +246,16 @@ const VaccinationScreen = () => {
                 </View>
             )}
 
+            {/* Auto-marked vaccines indicator */}
+            {Object.values(vaccinations).some(v => v.autoMarked) && (
+                <View style={styles.infoBanner}>
+                    <MaterialCommunityIcons name="information" size={20} color={colors.primary} />
+                    <Text style={styles.infoText}>
+                        Las vacunas completadas automáticamente aparecen marcadas según la edad del bebé.
+                    </Text>
+                </View>
+            )}
+
             {/* Filter Info */}
             {filter !== 'all' && (
                 <View style={styles.filterInfo}>
@@ -215,6 +271,14 @@ const VaccinationScreen = () => {
                         <Text style={styles.filterClear}>Ver todas</Text>
                     </TouchableOpacity>
                 </View>
+            )}
+
+            {/* Reset Button */}
+            {childData && (
+                <TouchableOpacity style={styles.resetButton} onPress={handleResetAllData}>
+                    <MaterialCommunityIcons name="restart-alert" size={20} color={colors.white} />
+                    <Text style={styles.resetButtonText}>Finalizar Registro</Text>
+                </TouchableOpacity>
             )}
         </View>
     );
@@ -251,6 +315,7 @@ const VaccinationScreen = () => {
                                         handleEditDate(item);
                                     }
                                 }}
+                                isAutoMarked={vaccinations[item.id]?.autoMarked}
                             />
                             {getVaccineStatus(item) === 'overdue' && (
                                 <View style={styles.statusBadge}>
@@ -260,6 +325,11 @@ const VaccinationScreen = () => {
                             {getVaccineStatus(item) === 'dueNow' && (
                                 <View style={[styles.statusBadge, { backgroundColor: '#FFF3E0' }]}>
                                     <Text style={[styles.statusBadgeText, { color: colors.warning }]}>🕐 Toca aplicar</Text>
+                                </View>
+                            )}
+                            {vaccinations[item.id]?.autoMarked && (
+                                <View style={[styles.statusBadge, { backgroundColor: '#E3F2FD' }]}>
+                                    <Text style={[styles.statusBadgeText, { color: colors.primary }]}>✓ Auto-marcada</Text>
                                 </View>
                             )}
                         </View>
@@ -408,6 +478,23 @@ const styles = StyleSheet.create({
         color: colors.danger,
         fontWeight: '600',
     },
+    infoBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#E3F2FD',
+        borderRadius: 12,
+        padding: 12,
+        gap: 10,
+        marginBottom: 16,
+        borderWidth: 1,
+        borderColor: colors.primary,
+    },
+    infoText: {
+        flex: 1,
+        fontSize: 12,
+        color: colors.primary,
+        fontWeight: '500',
+    },
     filterInfo: {
         flexDirection: 'row',
         justifyContent: 'space-between',
@@ -425,6 +512,22 @@ const styles = StyleSheet.create({
         fontSize: 13,
         color: colors.primary,
         fontWeight: '600',
+    },
+    resetButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.danger,
+        borderRadius: 12,
+        padding: 14,
+        gap: 8,
+        marginTop: 8,
+        marginBottom: 8,
+    },
+    resetButtonText: {
+        fontSize: 15,
+        fontWeight: '600',
+        color: colors.white,
     },
     itemContainer: {
         paddingHorizontal: isSmallScreen ? 16 : 20,

@@ -142,6 +142,55 @@ export const AppProvider = ({ children }) => {
         }
     };
 
+    // Clear all app data (New function for reset functionality)
+    const clearAllData = async () => {
+        try {
+            await AsyncStorage.multiRemove([
+                STORAGE_KEYS.CHILD_DATA,
+                STORAGE_KEYS.VACCINATIONS,
+                STORAGE_KEYS.VISITS,
+                STORAGE_KEYS.GROWTH,
+            ]);
+            setChildData(null);
+            setVaccinations({});
+            setVisits([]);
+            setGrowthRecords([]);
+            return true;
+        } catch (error) {
+            console.error('Error clearing data:', error);
+            return false;
+        }
+    };
+
+    // Auto-mark vaccines as completed based on age
+    const autoMarkVaccinesByAge = async (birthDate) => {
+        try {
+            const ageInMonths = getAgeInMonths(birthDate);
+            const newVaccinations = { ...vaccinations };
+
+            vaccinesData.forEach(vaccine => {
+                // If vaccine should be completed by this age and isn't already marked
+                if (vaccine.ageMonthsMax < ageInMonths && !newVaccinations[vaccine.id]?.applied) {
+                    // Auto-mark as completed with estimated date
+                    const estimatedDate = new Date(birthDate);
+                    estimatedDate.setMonth(estimatedDate.getMonth() + vaccine.ageMonthsMax);
+                    newVaccinations[vaccine.id] = {
+                        applied: true,
+                        date: estimatedDate.toISOString(),
+                        autoMarked: true
+                    };
+                }
+            });
+
+            await AsyncStorage.setItem(STORAGE_KEYS.VACCINATIONS, JSON.stringify(newVaccinations));
+            setVaccinations(newVaccinations);
+            return true;
+        } catch (error) {
+            console.error('Error auto-marking vaccines:', error);
+            return false;
+        }
+    };
+
     // Get pending vaccines
     const getPendingVaccines = () => {
         return vaccinesData.filter((v) => !vaccinations[v.id]?.applied);
@@ -237,6 +286,8 @@ export const AppProvider = ({ children }) => {
         deleteVisit,
         addGrowthRecord,
         deleteGrowthRecord,
+        clearAllData,
+        autoMarkVaccinesByAge,
         getPendingVaccines,
         getAppliedVaccines,
         getNextAppointment,
@@ -254,6 +305,15 @@ export const useAppContext = () => {
         throw new Error('useAppContext must be used within an AppProvider');
     }
     return context;
+};
+
+// Helper function to get child's age in months
+export const getAgeInMonths = (birthDate) => {
+    if (!birthDate) return 0;
+    const birth = new Date(birthDate);
+    const today = new Date();
+    const months = (today.getFullYear() - birth.getFullYear()) * 12 + (today.getMonth() - birth.getMonth());
+    return Math.max(0, months);
 };
 
 // Helper function
